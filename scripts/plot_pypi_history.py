@@ -14,6 +14,7 @@ plot(
     color=True,
     x_gridlines=[],
     y_gridlines=[],
+    character_set="braille"
 )
 plot(
     xs=data["date"],
@@ -25,4 +26,5 @@ plot(
     y_gridlines=[],
     y_as_log=True,
     y_unit_scaling="si",
+    character_set="braille"
 )
