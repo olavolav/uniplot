@@ -6,7 +6,12 @@ import numpy as np
 from numpy.typing import NDArray
 
 from uniplot import colors
-from uniplot.character_sets import CharacterSet
+from uniplot.character_sets import (
+    ASCII_BAR_CHARACTERS,
+    BLOCK_BAR_CHARACTERS,
+    BRAILLE_BAR_CHARACTERS,
+    CharacterSet,
+)
 from uniplot.legend_placements import LegendPlacement
 
 CURSOR_UP_ONE: Final = "\x1b[1A"
@@ -163,6 +168,45 @@ def compute_bar_chart_histogram_points(
     return _histogram_to_bar_chart_points(bin_edges, counts)
 
 
+def horizontal_bars(
+    values: NDArray,
+    labels: list[str],
+    width: int,
+    unit: str = "",
+    color: list[colors.Color] | None = None,
+    character_set: CharacterSet = CharacterSet.BLOCK,
+) -> list[str]:
+    """
+    Returns one line per value, each with the label, a bar that starts at zero
+    and the number. The largest value spans the entire `width`.
+
+    Note that this assumes that `values` has no negative or infinite entries.
+    """
+    characters = {
+        CharacterSet.ASCII: ASCII_BAR_CHARACTERS,
+        CharacterSet.BLOCK: BLOCK_BAR_CHARACTERS,
+        CharacterSet.BRAILLE: BRAILLE_BAR_CHARACTERS,
+    }[character_set]
+    max_value = np.nanmax(values, initial=0.0)
+    numbers = ["" if np.isnan(v) else _format_number(v) + unit for v in values]
+    label_width = max((len(label) for label in labels), default=0)
+    number_width = max((len(number) for number in numbers), default=0)
+
+    lines = []
+    for i, (value, label, number) in enumerate(zip(values, labels, numbers)):
+        steps = 0
+        if value > 0:
+            # Draw at least the thinnest bar, to tell small values from zero
+            steps = max(1, round(value / max_value * width * len(characters)))
+        full, partial = divmod(steps, len(characters))
+        bar = characters[-1] * full + (characters[partial - 1] if partial else "")
+        padding = " " * (width - len(bar))
+        bar = _colorize_char(bar, i + 1, color)
+        line = f"{label:<{label_width}} {bar}{padding} {number:>{number_width}}"
+        lines.append(line.rstrip())
+    return lines
+
+
 def count_lines(text: str) -> int:
     """
     Returns the number of lines that `print(text)` will produce. Note that
@@ -227,6 +271,18 @@ def _colorize_char(
         return char
     color = color_mode[(color_nr - 1) % len(color_mode)]
     return color.colorize(char)
+
+
+def _format_number(value: float) -> str:
+    """
+    Format a number with at least four significant digits, grouping thousands
+    with commas and without trailing zeros. Integers are never rounded.
+    """
+    if value == 0:
+        return "0"
+    nr_decimals = max(0, 3 - int(np.floor(np.log10(abs(value)))))
+    text = f"{value:,.{nr_decimals}f}"
+    return text.rstrip("0").rstrip(".") if nr_decimals else text
 
 
 def _histogram_to_bar_chart_points(bin_edges, counts) -> tuple:
