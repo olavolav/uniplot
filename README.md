@@ -204,6 +204,8 @@ In alphabetical order:
 * `y_gridlines_color` - A boolean or a list of colors for the horizontal
   gridlines, as specified above for the `color` option. Defaults to `False`.
 * `y_labels` - Enable axis labels for the y axis. Defaults to `True`.
+* `y_labels_placement` - Side of the plot on which the y axis labels are placed,
+  either `"left"` or `"right"`. Defaults to `"right"`.
 * `y_unit_scaling` - Scale the y axis labels, assuming `y_unit` is the base
   unit. See `x_unit_scaling`. Defaults to `""`.
 

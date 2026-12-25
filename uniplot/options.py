@@ -84,6 +84,8 @@ class Options:
     y_gridlines_color: list[Color] | None = None
     # Enable y axis labels
     y_labels: bool = True
+    # Side of the plot on which the y axis labels are placed
+    y_labels_placement: Literal["left", "right"] = "right"
     # Maximum y value of the current view
     y_max: float = 1.0
     # Minimum y value of the current view
@@ -100,6 +102,8 @@ class Options:
         assert self.height > 0
         if self.border not in ("box", "rounded", None):
             raise ValueError('border must be "box", "rounded", or None.')
+        if self.y_labels_placement not in ("left", "right"):
+            raise ValueError('y_labels_placement must be "left" or "right".')
         if self.border == "box" and self.rounded_corners:
             self.border = "rounded"
 

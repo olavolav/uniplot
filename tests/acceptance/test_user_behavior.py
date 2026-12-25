@@ -127,6 +127,54 @@ def test_border_styles_with_axis_labels_hidden():
     assert bare == [row[1:-1] for row in box[1:-1]]
 
 
+@pytest.mark.parametrize("border", ["box", None])
+def test_y_labels_on_the_left(border):
+    options = {
+        "ys": [[1, 200], [300, 4000]],
+        "title": "Title",
+        "legend_labels": ["a", "b"],
+        "y_unit": " m",
+        "width": 30,
+        "height": 9,
+        "border": border,
+        "color": False,
+    }
+    right = plot_to_string(**options).splitlines()
+    left = plot_to_string(**options, y_labels_placement="left").splitlines()
+    margin = len("4,000 m ")
+    frame = 30 + (2 if border else 0)
+    first_row = 2 if border else 1
+
+    assert len(left) == len(right)
+    for i, (left_line, right_line) in enumerate(zip(left, right)):
+        if first_row <= i < first_row + 9:
+            # Same row, but with the label on the other side
+            assert left_line[margin:] == right_line[:frame]
+            assert left_line[:margin].strip() == right_line[frame:].strip()
+            assert left_line[margin - 1] == " "
+        else:
+            assert left_line == " " * margin + right_line
+
+
+def test_y_labels_on_the_left_respect_hard_width_cap():
+    lines = plot_to_string(
+        [1, 4000], y_labels_placement="left", line_length_hard_cap=40, x_labels=False
+    ).splitlines()
+    assert max(map(len, lines)) == 40
+
+
+def test_y_labels_placement_without_labels_has_no_margin():
+    options = {"ys": [1, 2, 3], "y_labels": False}
+    assert plot_to_string(**options, y_labels_placement="left") == plot_to_string(
+        **options
+    )
+
+
+def test_invalid_y_labels_placement():
+    with pytest.raises(ValueError, match="y_labels_placement"):
+        plot_to_string([1, 2, 3], y_labels_placement="top")
+
+
 def test_random_line_plotting():
     xs = [random() for _ in range(100)]
     ys = [random() for _ in range(100)]
