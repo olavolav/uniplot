@@ -6,9 +6,13 @@ from readchar import key, readkey
 
 import uniplot.plot_elements as elements
 from uniplot import colors, sections
+from uniplot.character_sets import CharacterSet
 from uniplot.multi_series import MultiSeries
 from uniplot.options import Options
-from uniplot.param_initializer import validate_and_transform_options
+from uniplot.param_initializer import (
+    init_color_from_arg,
+    validate_and_transform_options,
+)
 
 if TYPE_CHECKING:
     from rich.console import Console, ConsoleOptions, RenderResult
@@ -499,6 +503,85 @@ def sparkline_to_string(
         character_set="braille",
         **options,
     )
+
+
+def bar(
+    values: Any,
+    labels: Any,
+    width: int = 60,
+    *,
+    title: str | None = None,
+    color: Any = False,
+    character_set: str = "block",
+    x_unit: str = "",
+) -> None:
+    """
+    Print a horizontal bar chart with one row per category.
+
+    Parameters:
+
+    - `values` are the lengths of the bars, starting at zero. Negative or
+      infinite values raise a `ValueError`. NaN or `None` values keep their
+      row, but have neither a bar nor a number.
+    - `labels` are the names of the categories, one per value.
+    - `width` is the length of the longest bar, in characters.
+    - `title`, `color`, `character_set` and `x_unit` work as in `plot`, with
+      one color per bar.
+    """
+    print(
+        bar_to_string(
+            values,
+            labels,
+            width=width,
+            title=title,
+            color=color,
+            character_set=character_set,
+            x_unit=x_unit,
+        )
+    )
+
+
+def bar_to_string(
+    values: Any,
+    labels: Any,
+    width: int = 60,
+    *,
+    title: str | None = None,
+    color: Any = False,
+    character_set: str = "block",
+    x_unit: str = "",
+) -> str:
+    """Return the same chart as `bar`, without a trailing newline."""
+    values = np.array(values, dtype=float)
+    labels = [str(label) for label in labels]
+    if values.ndim != 1:
+        raise ValueError("`values` must be one-dimensional.")
+    if len(values) != len(labels):
+        raise ValueError("`values` and `labels` must have the same length.")
+    if np.any((values < 0) | np.isinf(values)):
+        raise ValueError("`values` must not contain negative or infinite numbers.")
+    if width < 1:
+        raise ValueError("`width` must be greater than zero.")
+
+    lines = elements.horizontal_bars(
+        values,
+        labels,
+        width=width,
+        unit=str(x_unit),
+        color=init_color_from_arg(color),
+        character_set=CharacterSet.from_string(character_set),
+    )
+    if title is not None:
+        label_width = max((len(label) for label in labels), default=0) + 1
+        # Center above the bars, like `plot` does above the plotting region
+        lines.insert(
+            0,
+            " " * label_width
+            + elements.plot_title(
+                str(title), width=width, line_length_hard_cap=None, border_width=0
+            ),
+        )
+    return "\n".join(lines)
 
 
 ###########

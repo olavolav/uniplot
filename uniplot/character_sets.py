@@ -279,6 +279,11 @@ BRAILLE_CHARACTER_SET: Final[list[str]] = [
     "⣿",
 ]
 
+# Characters to draw horizontal bars, from the thinnest to a full character
+ASCII_BAR_CHARACTERS: Final[list[str]] = ASCII_CHARACTER_SET[:1]
+BLOCK_BAR_CHARACTERS: Final[list[str]] = ["▏", "▎", "▍", "▌", "▋", "▊", "▉", "█"]
+BRAILLE_BAR_CHARACTERS: Final[list[str]] = ["⡇", "⣿"]
+
 
 class CharacterSet(Enum):
     ASCII = 1

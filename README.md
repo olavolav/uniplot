@@ -336,6 +336,29 @@ to compare several sparklines on the same scale; omitted bounds scale automatica
 sparkline([10, 30, 20], width=20, color=["green"], y_min=0, y_max=100)
 ```
 
+### Bar charts
+
+Use `bar` to print a horizontal bar chart with one row per category. Bars start
+at zero, and the largest value spans the entire `width`.
+
+```python
+from uniplot import bar
+
+bar([412, 305, 17], ["Python", "JavaScript", "Haskell"], width=20)
+```
+
+Result:
+```
+Python     ████████████████████ 412
+JavaScript ██████████████▊      305
+Haskell    ▉                     17
+```
+
+Use `bar_to_string` with the same parameters to return the chart as a string.
+Both accept `width` and the keyword-only options `title`, `color` (one color per
+bar), `character_set` and `x_unit`, as described above. NaN or `None` values
+keep their row but have no bar. Negative values are not supported.
+
 ### Arrow keys and FPS-style keys
 
 In interactive mode, we now also support wasd or FPS-style keyboard layout and

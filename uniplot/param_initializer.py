@@ -100,9 +100,9 @@ def validate_and_transform_options(
 
     # Colors of gridlines
     kwargs["x_gridlines_color"] = kwargs.get("x_gridlines_color", False)
-    kwargs["x_gridlines_color"] = _init_color_from_arg(kwargs["x_gridlines_color"])
+    kwargs["x_gridlines_color"] = init_color_from_arg(kwargs["x_gridlines_color"])
     kwargs["y_gridlines_color"] = kwargs.get("y_gridlines_color", False)
-    kwargs["y_gridlines_color"] = _init_color_from_arg(kwargs["y_gridlines_color"])
+    kwargs["y_gridlines_color"] = init_color_from_arg(kwargs["y_gridlines_color"])
 
     # Set x bounds to show all points by default
     x_enlarge_delta = AUTO_WINDOW_ENLARGE_FACTOR * (
@@ -191,7 +191,7 @@ def validate_and_transform_options(
     # By default, enable color for multiple series, disable color for a single
     # one
     kwargs["color"] = kwargs.get("color", len(series) > 1)
-    kwargs["color"] = _init_color_from_arg(kwargs["color"])
+    kwargs["color"] = init_color_from_arg(kwargs["color"])
 
     if "character_set" in kwargs:
         kwargs["character_set"] = CharacterSet.from_string(kwargs["character_set"])
@@ -225,12 +225,7 @@ def validate_and_transform_options(
     return options
 
 
-###########
-# private #
-###########
-
-
-def _init_color_from_arg(color_arg):
+def init_color_from_arg(color_arg):
     # If it is a string, it refers to a color theme
     if isinstance(color_arg, str):
         theme_str = color_arg.strip().lower()
@@ -257,6 +252,11 @@ def _init_color_from_arg(color_arg):
 
     # Otherwise assume no color
     return False
+
+
+###########
+# private #
+###########
 
 
 def _normalize_fill(value, series: MultiSeries, log: bool) -> list:
