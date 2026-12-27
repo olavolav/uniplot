@@ -11,24 +11,18 @@ from uniplot.multi_series import MultiSeries
 from uniplot.options import Options
 
 
-def generate_left_margin(y_axis_labels: list[str], options: Options) -> str:
-    """
-    Generates the blank space that y axis labels on the left take up. This is
-    empty if there are no labels, or if they are on the right.
-    """
-    max_y_label_length = max(len(label) for label in y_axis_labels)
-    if options.y_labels_placement == "right" or max_y_label_length == 0:
-        return ""
-    return " " * (max_y_label_length + 1)
-
-
-def generate_header(options: Options, left_margin: str = "") -> list[str]:
+def generate_header(y_axis_labels: list[str], options: Options) -> list[str]:
     """
     Generates the header of the plot, so everything above the first line of
     plottable area.
     """
     if options.title is None:
         return []
+
+    # Keep the title above the plot if the y axis labels are on the left
+    label_width = max(len(label) for label in y_axis_labels)
+    labels_on_left = options.y_labels_placement == "left" and label_width > 0
+    left_margin = " " * (label_width + 1) if labels_on_left else ""
 
     title = elements.plot_title(
         options.title,
@@ -44,11 +38,14 @@ def generate_body(
     y_axis_labels: list[str],
     pixel_character_matrix: NDArray,
     options: Options,
-    left_margin: str = "",
 ) -> list[str]:
     """
     Generates the body of the plot.
     """
+    # Y axis labels on the left are right-aligned, and shift all other lines
+    label_width = max(len(label) for label in y_axis_labels)
+    labels_on_left = options.y_labels_placement == "left" and label_width > 0
+    left_margin = " " * (label_width + 1) if labels_on_left else ""
 
     lines: list[str] = []
     corners = {"box": "┌┐└┘", "rounded": "╭╮╰╯"}.get(options.border or "")
@@ -57,8 +54,8 @@ def generate_body(
     if corners:
         lines.append(f"{left_margin}{corners[0]}{edge}{corners[1]}")
     for y_label, row in zip(y_axis_labels, pixel_character_matrix):
-        if left_margin:
-            prefix, suffix = f"{y_label} ".rjust(len(left_margin)), ""
+        if labels_on_left:
+            prefix, suffix = f"{y_label.rjust(label_width)} ", ""
         else:
             prefix, suffix = "", f" {y_label}" if y_label else ""
         lines.append(f"{prefix}{side}{''.join(row)}{side}{suffix}")
