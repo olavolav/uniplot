@@ -425,8 +425,9 @@ def histogram(
         multi_series, bins, bins_min, bins_max
     )
 
-    # Histograms usually make sense only with lines
+    # Histograms usually make sense only with lines, and filled to zero
     kwargs["lines"] = True
+    kwargs["fill"] = 0
     plot(xs=xs_histo, ys=ys_histo, **kwargs)
 
 
@@ -450,8 +451,9 @@ def histogram_to_string(
         multi_series, bins, bins_min, bins_max
     )
 
-    # Histograms usually make sense only with lines
+    # Histograms usually make sense only with lines, and filled to zero
     kwargs["lines"] = True
+    kwargs["fill"] = 0
     return plot_to_string(xs=xs_histo, ys=ys_histo, **kwargs)
 
 

@@ -1,6 +1,40 @@
 import numpy as np
+import pytest
 
 from uniplot.axis_labels.extended_talbot_labels import extended_talbot_labels
+
+
+@pytest.mark.parametrize("unit_scaling", ["", "si"])
+@pytest.mark.parametrize("vertical_direction", [False, True])
+@pytest.mark.parametrize("offset", [0, -6])
+def test_log_ticks_use_whole_decades(unit_scaling, vertical_direction, offset):
+    ls = extended_talbot_labels(
+        x_min=np.log10(270) + offset,
+        x_max=np.log10(1295414) + offset,
+        available_space=17 if vertical_direction else 60,
+        vertical_direction=vertical_direction,
+        unit_scaling=unit_scaling,
+        log=True,
+    )
+    assert ls is not None
+    assert len(ls.labels) >= 2
+    assert np.array_equal(ls.labels, np.round(ls.labels))
+    assert not ls.compute_if_render_does_overlap()
+
+
+def test_log_ticks_allow_fractional_exponents_in_narrow_ranges():
+    ls = extended_talbot_labels(
+        x_min=2.4,
+        x_max=2.8,
+        available_space=17,
+        vertical_direction=True,
+        unit_scaling="si",
+        log=True,
+    )
+    assert ls is not None
+    assert len(ls.labels) >= 2
+    assert np.all((ls.labels >= 2.4) & (ls.labels <= 2.8))
+    assert not ls.compute_if_render_does_overlap()
 
 
 def test_simple_labeling_case():

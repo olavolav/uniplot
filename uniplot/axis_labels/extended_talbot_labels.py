@@ -37,6 +37,9 @@ def extended_talbot_labels(
 
     data_range: float = x_max - x_min
     base_exponent = int(np.log10(data_range))
+    # When at least two powers of ten fit, use whole decades. A "nice"
+    # fractional exponent such as 2.5 otherwise produces an awkward tick at 316.
+    whole_decades = log and np.floor(x_max) - np.ceil(x_min) >= 1
 
     preferred_nr_labels = _compute_preferred_number_of_labels(
         available_space, vertical_direction
@@ -62,6 +65,11 @@ def extended_talbot_labels(
                 labels = labels[(labels >= x_min) & (labels <= x_max)]
                 if len(labels) < 2:
                     continue
+                if whole_decades:
+                    rounded_labels = np.round(labels)
+                    if not np.allclose(labels, rounded_labels, rtol=0, atol=1e-10):
+                        continue
+                    labels = rounded_labels
 
                 simplicity = _compute_simplicity_score(labels, i, j)
                 coverage = _compute_coverage_score(labels, x_min, x_max)
