@@ -5,8 +5,10 @@ from numpy.typing import NDArray
 
 import uniplot.plot_elements as elements
 from uniplot import layer_assembly
+from uniplot.axis_labels import categorical
 from uniplot.axis_labels.datetime_labels import datetime_labels
 from uniplot.axis_labels.extended_talbot_labels import extended_talbot_labels
+from uniplot.character_sets import CharacterSet
 from uniplot.multi_series import MultiSeries
 from uniplot.options import Options
 
@@ -20,7 +22,7 @@ def generate_header(y_axis_labels: list[str], options: Options) -> list[str]:
         return []
 
     # Keep the title above the plot if the y axis labels are on the left
-    label_width = max(len(label) for label in y_axis_labels)
+    label_width = max(map(categorical.display_width, y_axis_labels))
     labels_on_left = options.y_labels_placement == "left" and label_width > 0
     left_margin = " " * (label_width + 1) if labels_on_left else ""
 
@@ -43,7 +45,7 @@ def generate_body(
     Generates the body of the plot.
     """
     # Y axis labels on the left are right-aligned, and shift all other lines
-    label_width = max(len(label) for label in y_axis_labels)
+    label_width = max(map(categorical.display_width, y_axis_labels))
     labels_on_left = options.y_labels_placement == "left" and label_width > 0
     left_margin = " " * (label_width + 1) if labels_on_left else ""
 
@@ -55,7 +57,8 @@ def generate_body(
         lines.append(f"{left_margin}{corners[0]}{edge}{corners[1]}")
     for y_label, row in zip(y_axis_labels, pixel_character_matrix):
         if labels_on_left:
-            prefix, suffix = f"{y_label.rjust(label_width)} ", ""
+            padding = " " * (label_width - categorical.display_width(y_label))
+            prefix, suffix = f"{padding}{y_label} ", ""
         else:
             prefix, suffix = "", f" {y_label}" if y_label else ""
         lines.append(f"{prefix}{side}{''.join(row)}{side}{suffix}")
@@ -90,7 +93,27 @@ def generate_body_raw_elements(
     """
     # Prepare y axis labels
     y_axis_labels = [""] * options.height
-    if options.y_labels:
+    if options.y_labels and options.y_categorical_labels is not None:
+        pixels_per_row = {
+            CharacterSet.ASCII: 1,
+            CharacterSet.BLOCK: 2,
+            CharacterSet.BRAILLE: 4,
+        }
+        y_axis_labels = categorical.vertical_labels(
+            options.y_categorical_labels,
+            options.y_min,
+            options.y_max,
+            options.height,
+            pixels_per_row[options.character_set],
+        )
+        if options.line_length_hard_cap is not None:
+            # Leave at least half of the usable width for the plot.
+            border_width = 0 if options.border is None else 2
+            budget = (options.line_length_hard_cap - border_width - 1) // 2
+            y_axis_labels = [
+                categorical.shorten(label, budget) for label in y_axis_labels
+            ]
+    elif options.y_labels:
         label_fn = (
             partial(datetime_labels, timezone=series.y_timezone)
             if series.y_is_time_series
@@ -111,7 +134,7 @@ def generate_body_raw_elements(
     # Observe line_length_hard_cap
     if options.line_length_hard_cap is not None:
         options.reset_width()
-        max_y_label_length = max(len(label) for label in y_axis_labels)
+        max_y_label_length = max(map(categorical.display_width, y_axis_labels))
         label_width = 1 + max_y_label_length if max_y_label_length else 0
         border_width = 0 if options.border is None else 2
         options.width = min(
@@ -122,7 +145,15 @@ def generate_body_raw_elements(
 
     # Prepare x axis labels
     x_axis_labels = ""
-    if options.x_labels:
+    if options.x_labels and options.x_categorical_labels is not None:
+        x_axis_labels = categorical.horizontal_labels(
+            options.x_categorical_labels,
+            options.x_min,
+            options.x_max,
+            options.width,
+            0 if options.border is None else 1,
+        )
+    elif options.x_labels:
         label_fn = (
             partial(datetime_labels, timezone=series.x_timezone)
             if series.x_is_time_series

@@ -96,6 +96,12 @@ class Options:
     # `x_unit_scaling`. Supported values: "" (no scaling) and "si".
     y_unit_scaling: str = ""
 
+    # Names at fixed positions 1, 2, ... independent of label visibility
+    x_categorical_labels: list[str] | None = None
+    y_categorical_labels: list[str] | None = None
+    # Fraction of a category occupied by a bar group, used only by bar().
+    _bar_width: float | None = None
+
     def __post_init__(self):
         # Validate values
         assert self.width > 0

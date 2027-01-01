@@ -48,6 +48,27 @@ def validate_and_transform_options(
             'border="box" instead.'
         )
 
+    for axis in ("x", "y"):
+        key = f"{axis}_categorical_labels"
+        if not isinstance(kwargs.get(f"{axis}_labels", True), (bool, np.bool_)):
+            raise TypeError(f"{axis}_labels must be boolean. Use {key} for names.")
+        labels = kwargs.get(key)
+        if labels is not None:
+            if (
+                not isinstance(labels, list)
+                or not labels
+                or not all(isinstance(label, str) for label in labels)
+            ):
+                raise ValueError(f"{key} must be a nonempty list of strings.")
+            if axis == "x" and any(n != len(labels) for n in series.shape()):
+                raise ValueError(f"{key} must have one label per value in each series.")
+            if kwargs.get(f"{axis}_as_log") or getattr(
+                series, f"{axis}_is_time_series"
+            ):
+                raise ValueError("Categorical labels require a linear numeric axis.")
+            kwargs.setdefault(f"{axis}_min", 0.5)
+            kwargs.setdefault(f"{axis}_max", len(labels) + 0.5)
+
     if kwargs.get("fill") is not None:
         # Invalid samples break filled paths and must not poison automatic bounds.
         series.xs = [np.where(np.isfinite(x), x, np.nan) for x in series.xs]
@@ -132,7 +153,12 @@ def validate_and_transform_options(
         kwargs["x_max"] = kwargs["x_max"] + 1
 
     # Set y bounds to show all points by default
-    y_min, y_max = series.y_min(), series.y_max()
+    if "_bar_width" in kwargs:
+        # Every bar reaches zero, including isolated values and empty slots.
+        y_min = min(float(np.fmin.reduce(y, initial=0)) for y in series.ys)
+        y_max = max(float(np.fmax.reduce(y, initial=0)) for y in series.ys)
+    else:
+        y_min, y_max = series.y_min(), series.y_max()
     for xs, ys, baseline in zip(series.xs, series.ys, kwargs["fill"]):
         if baseline is None or baseline == "bottom":
             continue

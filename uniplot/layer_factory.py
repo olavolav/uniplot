@@ -80,6 +80,48 @@ def render_vertical_gridline(x: float, options: Options, index: int = 0) -> NDAr
     return pixels
 
 
+def _bar_segments(
+    centers: NDArray, heights: list[NDArray], options: Options, width: int
+):
+    """Lay out whole groups on the final pixel grid, after width limits."""
+    assert options._bar_width is not None
+    count = len(heights)
+    pitch = width / (options.x_max - options.x_min)
+    target = pitch * options._bar_width
+    # Fit gaps inside the requested group width, not the entire category.
+    # A bar is ideally four times as wide as a gap.
+    units = 4 * count + count - 1
+    # N pixel centers span N - 1 pixels. Never borrow a neighboring slot.
+    available = min(int(pitch), int(target) + 1)
+    if available >= count:
+        gap = max(1, round(target / units)) if available >= 2 * count - 1 else 0
+        gaps = gap * (count - 1)
+        size = max(1, min(round((target - gaps) / count), int((pitch - gaps) / count)))
+        stride: float = size + gap
+        starts = np.floor(
+            (centers - options.x_min) * pitch - (count * size + gaps) / 2 + 0.5
+        )
+        # Stay inside the edge pixels, retaining a nonzero span even for
+        # single-pixel bars so the fill renderer reaches the baseline.
+        starts -= 0.125
+        extent = size - 1 + 0.25
+    else:
+        # Even touching bars won't fit. Use the original fractional geometry
+        # and let the fill renderer handle overlapping and subpixel segments.
+        unit = target / units
+        starts = (centers - options.x_min) * pitch - target / 2 - 0.5
+        stride = 5 * unit
+        extent = 4 * unit
+
+    breaks = np.full(len(centers), np.nan)
+    for i, values in enumerate(heights):
+        left = starts + i * stride
+        xs = np.column_stack((left, left + extent, breaks))
+        tops = np.where(values == 0, np.nan, values)
+        ys = np.column_stack((tops, tops, breaks))
+        yield xs.ravel(), ys.ravel()
+
+
 def render_points(xs: list[NDArray], ys: list[NDArray], options: Options) -> NDArray:
     # Setup: determine submatrix size, encoder, and character list
     scale_w, scale_h, encoder, char_list = _set_up_submatrix_shape_and_encoders(options)
@@ -87,13 +129,23 @@ def render_points(xs: list[NDArray], ys: list[NDArray], options: Options) -> NDA
     full_height = scale_h * options.height
 
     # Render input points into a full pixel matrix
+    x_min, x_max = options.x_min, options.x_max
+    if options._bar_width is not None:
+        points = _bar_segments(xs[0], ys, options, full_width)
+        # The fill renderer clips at the centers of the outermost pixels.
+        # Pad both sides so fractional bars can fill the entire first and
+        # last pixels, even in a one-column plot.
+        x_min, x_max = -1.0, float(full_width)
+        full_width += 2
+    else:
+        points = zip(xs, ys)
     px_matrix = np.zeros((full_height, full_width), dtype=np.int32)
-    for series_index, (x, y, lines) in enumerate(zip(xs, ys, options.lines)):
+    for series_index, ((x, y), lines) in enumerate(zip(points, options.lines)):
         px_matrix = pixel_matrix.render(
             xs=x,
             ys=y,
-            x_min=options.x_min,
-            x_max=options.x_max,
+            x_min=x_min,
+            x_max=x_max,
             y_min=options.y_min,
             y_max=options.y_max,
             width=full_width,
@@ -103,6 +155,9 @@ def render_points(xs: list[NDArray], ys: list[NDArray], options: Options) -> NDA
             pixels=px_matrix,
             layer=series_index + 1,
         )  # type: ignore
+
+    if options._bar_width is not None:
+        px_matrix = px_matrix[:, 1:-1]
 
     # Initialize output character matrix
     char_matrix = _init_character_matrix(width=options.width, height=options.height)

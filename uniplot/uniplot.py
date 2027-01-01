@@ -252,7 +252,14 @@ class plot_gen:
         # in-place transforms (e.g. log scaling) are applied exactly once and
         # never compounded across repeated renders.
         previous = self.series
+        labels = self._option_kwargs.get("x_categorical_labels")
+        if self._raw_xs is not None and (
+            labels is not None or "_bar_width" in self._option_kwargs
+        ):
+            raise ValueError("Categorical x positions are automatic. Omit xs.")
         series = MultiSeries(xs=self._raw_xs, ys=self._raw_ys)
+        if "_bar_width" in self._option_kwargs and not len(series):
+            raise ValueError("Expected nonempty bar series.")
         if len(series) == 0:
             self.series = series
             self._dirty = False
@@ -284,6 +291,9 @@ class plot_gen:
             if b not in merged:
                 merged[b] = getattr(self.options, b)
                 reinjected.add(b)
+
+        if "_bar_width" in merged:
+            _prepare_bars(series, merged)
 
         options = validate_and_transform_options(
             series=series,
@@ -401,6 +411,58 @@ def plot_to_string(ys: Any, xs: Any | None = None, **kwargs) -> str:
 #####################################
 
 
+def bar(
+    ys: Any,
+    x_categorical_labels: list[str] | None = None,
+    *,
+    bar_width: float = 0.8,
+    **kwargs,
+) -> None:
+    """Plot vertical bars grouped by category, with one row of values per series.
+
+    bar_width is the fraction of each category occupied by the group.
+    Additional options are passed to plot. Bars always fill to zero.
+    """
+    plot(ys, x_categorical_labels=x_categorical_labels, _bar_width=bar_width, **kwargs)
+
+
+def bar_to_string(
+    ys: Any,
+    x_categorical_labels: list[str] | None = None,
+    *,
+    bar_width: float = 0.8,
+    **kwargs,
+) -> str:
+    """Return the same chart as bar() as a string."""
+    return plot_to_string(
+        ys, x_categorical_labels=x_categorical_labels, _bar_width=bar_width, **kwargs
+    )
+
+
+def _prepare_bars(series: MultiSeries, kwargs: dict) -> None:
+    """Validate the data and leave pixel-dependent layout until rendering."""
+    width = kwargs["_bar_width"]
+    if not 0 < width <= 1:
+        raise ValueError("bar_width must be greater than 0 and at most 1.")
+    count = len(series.ys[0])
+    if not count or any(n != count for n in series.shape()):
+        raise ValueError("Bar series must be nonempty and have equal lengths.")
+    if series.y_is_time_series or kwargs.get("x_as_log") or kwargs.get("y_as_log"):
+        raise ValueError("Bars require linear numeric axes.")
+    if kwargs.get("x_categorical_labels") is None:
+        kwargs["x_categorical_labels"] = [str(i) for i in range(1, count + 1)]
+    if any(np.isinf(values).any() for values in series.ys):
+        raise ValueError("Bar heights must be finite or missing.")
+    _set_bar_options(kwargs)
+
+
+def _set_bar_options(kwargs: dict) -> None:
+    """Bars and histograms fill to zero and draw gridlines only on request."""
+    kwargs.update(lines=True, fill=0)
+    kwargs.setdefault("x_gridlines", [])
+    kwargs.setdefault("y_gridlines", [])
+
+
 def histogram(
     xs: Any,
     bins: int = 20,
@@ -425,9 +487,7 @@ def histogram(
         multi_series, bins, bins_min, bins_max
     )
 
-    # Histograms usually make sense only with lines, and filled to zero
-    kwargs["lines"] = True
-    kwargs["fill"] = 0
+    _set_bar_options(kwargs)
     plot(xs=xs_histo, ys=ys_histo, **kwargs)
 
 
@@ -451,9 +511,7 @@ def histogram_to_string(
         multi_series, bins, bins_min, bins_max
     )
 
-    # Histograms usually make sense only with lines, and filled to zero
-    kwargs["lines"] = True
-    kwargs["fill"] = 0
+    _set_bar_options(kwargs)
     return plot_to_string(xs=xs_histo, ys=ys_histo, **kwargs)
 
 

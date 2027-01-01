@@ -10,6 +10,8 @@ import numpy as np
 import pytest
 
 from uniplot import (
+    bar,
+    bar_to_string,
     histogram,
     histogram_to_string,
     plot,
@@ -455,6 +457,25 @@ def test_plot_gen_set_data_copy_false_skips_option_snapshot():
 #####################
 # Testing histogram #
 #####################
+
+
+@pytest.mark.parametrize(
+    "draw,render", [(bar, bar_to_string), (histogram, histogram_to_string)]
+)
+def test_bar_and_histogram_gridlines_are_opt_in(draw, render, capsys):
+    values = [1, 2, 3]
+    view = {"x_min": -1, "x_max": 4, "y_min": -1, "y_max": 4}
+    plain = render(values, x_gridlines=[], y_gridlines=[], **view)
+    assert render(values, **view) == plain
+    draw(values, **view)
+    assert capsys.readouterr().out == plain + "\n"
+
+    for axis in ("x", "y"):
+        options = {**view, f"{axis}_gridlines": [0]}
+        with_line = render(values, **options)
+        assert with_line != plain
+        draw(values, **options)
+        assert capsys.readouterr().out == with_line + "\n"
 
 
 def test_plotting_a_histogram():

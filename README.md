@@ -188,10 +188,13 @@ In alphabetical order:
   corners. Defaults to `False`.
 * `x_as_log` - Plot the x axis as logarithmic scale. Defaults to `False`.
 * `x_gridlines` - A list of x values that have a vertical line for better
-  orientation. Defaults to `[0]`, or to `[]` if `x_as_log` is enabled.
+  orientation. Defaults to `[0]` for numeric plots and `[]` for bars, histograms,
+  and logarithmic or datetime x axes.
 * `x_gridlines_color` - A boolean or a list of colors for the vertical
   gridlines, as specified above for the `color` option. Defaults to `False`.
-* `x_labels` - Enable axis labels for the x axis. Defaults to `True`.
+* `x_categorical_labels` - A list of category names, one per value in each series.
+  Omit `xs` when using categories.
+* `x_labels` - Show or hide x-axis labels. Defaults to `True`.
 * `x_unit_scaling` - Scale the x axis labels, assuming `x_unit` is the base
   unit. Supported values are `""` (no scaling) and `"si"` (SI prefixes `k`, `M`,
   `G`, … and `m`, `µ`, `n`, …). For example, with `x_unit=" m"` a label of `1000`
@@ -200,10 +203,12 @@ In alphabetical order:
   and a blank unit still gets a prefix (e.g. `200k`). Defaults to `""`.
 * `y_as_log` - Plot the y axis as logarithmic scale. Defaults to `False`.
 * `y_gridlines` - A list of y values that have a horizontal line for better
-  orientation. Defaults to `[0]`, or to `[]` if `y_as_log` is enabled.
+  orientation. Defaults to `[0]` for numeric plots and `[]` for bars, histograms,
+  and logarithmic or datetime y axes.
 * `y_gridlines_color` - A boolean or a list of colors for the horizontal
   gridlines, as specified above for the `color` option. Defaults to `False`.
-* `y_labels` - Enable axis labels for the y axis. Defaults to `True`.
+* `y_categorical_labels` - A list of category names starting at y = 1.
+* `y_labels` - Show or hide y-axis labels. Defaults to `True`.
 * `y_labels_placement` - Side of the plot on which the y axis labels are placed,
   either `"left"` or `"right"`. Defaults to `"right"`.
 * `y_unit_scaling` - Scale the y axis labels, assuming `y_unit` is the base
@@ -266,6 +271,36 @@ do not affect timezone inference. Datetime resolution remains one second.
 
 
 ## Experimental features
+
+### Bar charts and categorical labels
+
+```python
+from uniplot import bar, plot
+
+months = ["January", "February", "March", "April"]
+bar(
+    [[3, 7, 5, 8], [5, 4, 6, 3]],
+    x_categorical_labels=months,
+    legend_labels=["2025", "2026"],
+)
+plot([3, 7, 5, 8], x_categorical_labels=months, lines=True)
+```
+
+Pass a single series to `bar` or group equal-length series side by side.
+The first series appears on the left of each group. Negative bars extend
+below zero. A missing value (`None` or NaN) leaves its slot empty.
+`bar_width` sets the fraction of each category occupied by the group
+(default 0.8, greater than zero and at most 1). Bars in a group have
+equal widths and equal gaps, rounded to the terminal pixel grid. When space
+is tight, the gaps close first. If the bars still cannot fit, their positions
+use fractional coordinates and bars may share pixels. Widening the chart or
+zooming in restores alignment automatically. Bars use linear axes,
+`lines=True` and `fill=0`. Use `bar_to_string` to return the chart as text.
+
+Categories on either axis are centered at 1, 2, … with half a category
+of padding at each end. Panning and zooming move labels with their data.
+Long x labels are shortened with an ellipsis. When categories are too
+close together, only a subset of labels is shown.
 
 ### Plotting histograms
 
