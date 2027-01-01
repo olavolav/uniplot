@@ -139,7 +139,7 @@ def render_points(xs: list[NDArray], ys: list[NDArray], options: Options) -> NDA
         full_width += 2
     else:
         points = zip(xs, ys)
-    px_matrix = np.zeros((full_height, full_width), dtype=np.int32)
+    px_matrix: NDArray[np.int32] = np.zeros((full_height, full_width), dtype=np.int32)
     for series_index, ((x, y), lines) in enumerate(zip(points, options.lines)):
         px_matrix = pixel_matrix.render(
             xs=x,
