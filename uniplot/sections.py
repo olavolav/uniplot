@@ -1,4 +1,5 @@
 from functools import partial
+from textwrap import indent
 
 from numpy.typing import NDArray
 
@@ -10,7 +11,7 @@ from uniplot.multi_series import MultiSeries
 from uniplot.options import Options
 
 
-def generate_header(options: Options) -> list[str]:
+def generate_header(y_axis_labels: list[str], options: Options) -> list[str]:
     """
     Generates the header of the plot, so everything above the first line of
     plottable area.
@@ -18,14 +19,18 @@ def generate_header(options: Options) -> list[str]:
     if options.title is None:
         return []
 
-    return [
-        elements.plot_title(
-            options.title,
-            width=options.width,
-            line_length_hard_cap=options.line_length_hard_cap,
-            border_width=0 if options.border is None else 2,
-        )
-    ]
+    # Keep the title above the plot if the y axis labels are on the left
+    label_width = max(len(label) for label in y_axis_labels)
+    labels_on_left = options.y_labels_placement == "left" and label_width > 0
+    left_margin = " " * (label_width + 1) if labels_on_left else ""
+
+    title = elements.plot_title(
+        options.title,
+        width=options.width,
+        line_length_hard_cap=options.line_length_hard_cap,
+        border_width=0 if options.border is None else 2,
+    )
+    return [indent(title, left_margin)]
 
 
 def generate_body(
@@ -37,36 +42,42 @@ def generate_body(
     """
     Generates the body of the plot.
     """
+    # Y axis labels on the left are right-aligned, and shift all other lines
+    label_width = max(len(label) for label in y_axis_labels)
+    labels_on_left = options.y_labels_placement == "left" and label_width > 0
+    left_margin = " " * (label_width + 1) if labels_on_left else ""
 
     lines: list[str] = []
     corners = {"box": "┌┐└┘", "rounded": "╭╮╰╯"}.get(options.border or "")
     side = "│" if corners else ""
     edge = "─" * options.width
     if corners:
-        lines.append(f"{corners[0]}{edge}{corners[1]}")
+        lines.append(f"{left_margin}{corners[0]}{edge}{corners[1]}")
     for y_label, row in zip(y_axis_labels, pixel_character_matrix):
-        suffix = f" {y_label}" if y_label else ""
-        lines.append(f"{side}{''.join(row)}{side}{suffix}")
+        if labels_on_left:
+            prefix, suffix = f"{y_label.rjust(label_width)} ", ""
+        else:
+            prefix, suffix = "", f" {y_label}" if y_label else ""
+        lines.append(f"{prefix}{side}{''.join(row)}{side}{suffix}")
     if corners:
-        lines.append(f"{corners[2]}{edge}{corners[3]}")
+        lines.append(f"{left_margin}{corners[2]}{edge}{corners[3]}")
 
     if len(x_axis_labels) > 0:
-        lines.append(x_axis_labels)
+        lines.append(left_margin + x_axis_labels)
 
     # Add legend labels, if labels were specified
     if options.legend_labels is not None:
-        lines.append(
-            elements.legend(
-                options.legend_labels,
-                width=options.width,
-                line_length_hard_cap=options.line_length_hard_cap,
-                color=options.color,
-                force_ascii_characters=options.force_ascii_characters,
-                character_set=options.character_set,
-                legend_placement=options.legend_placement,
-                border_width=0 if options.border is None else 2,
-            )
+        legend = elements.legend(
+            options.legend_labels,
+            width=options.width,
+            line_length_hard_cap=options.line_length_hard_cap,
+            color=options.color,
+            force_ascii_characters=options.force_ascii_characters,
+            character_set=options.character_set,
+            legend_placement=options.legend_placement,
+            border_width=0 if options.border is None else 2,
         )
+        lines.append(indent(legend, left_margin))
 
     return lines
 
