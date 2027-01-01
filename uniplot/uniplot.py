@@ -333,7 +333,7 @@ class plot_gen:
                     y_axis_labels,
                     pixel_character_matrix,
                 ) = sections.generate_body_raw_elements(self.series, opts)
-                header_buffer = sections.generate_header(opts)
+                header_buffer = sections.generate_header(y_axis_labels, opts)
                 body_buffer = sections.generate_body(
                     x_axis_labels, y_axis_labels, pixel_character_matrix, opts
                 )
