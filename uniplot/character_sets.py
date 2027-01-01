@@ -285,6 +285,15 @@ class CharacterSet(Enum):
     BLOCK = 2
     BRAILLE = 3
 
+    @property
+    def resolution(self) -> tuple[int, int]:
+        """Pixel columns and rows per terminal character."""
+        if self is CharacterSet.ASCII:
+            return 1, 1
+        if self is CharacterSet.BRAILLE:
+            return 2, 4
+        return 2, 2
+
     @classmethod
     def from_string(cls, label: str) -> "CharacterSet":
         cs_string = str(label).strip().lower()

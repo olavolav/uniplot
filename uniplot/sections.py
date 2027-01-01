@@ -8,7 +8,6 @@ from uniplot import layer_assembly
 from uniplot.axis_labels import categorical
 from uniplot.axis_labels.datetime_labels import datetime_labels
 from uniplot.axis_labels.extended_talbot_labels import extended_talbot_labels
-from uniplot.character_sets import CharacterSet
 from uniplot.multi_series import MultiSeries
 from uniplot.options import Options
 
@@ -100,17 +99,13 @@ def generate_body_raw_elements(
     # Prepare y axis labels
     y_axis_labels = [""] * options.height
     if options.y_labels and options.y_categorical_labels is not None:
-        pixels_per_row = {
-            CharacterSet.ASCII: 1,
-            CharacterSet.BLOCK: 2,
-            CharacterSet.BRAILLE: 4,
-        }
+        _, pixels_per_row = options.character_set.resolution
         y_axis_labels = categorical.vertical_labels(
             options.y_categorical_labels,
             options.y_min,
             options.y_max,
             options.height,
-            pixels_per_row[options.character_set],
+            pixels_per_row,
             bars=options._bar_orientation == "horizontal",
         )
         if options.line_length_hard_cap is not None:

@@ -3,6 +3,8 @@
 from math import ceil, floor
 from unicodedata import combining, east_asian_width
 
+from uniplot.discretizer import Axis
+
 
 def display_width(text: str) -> int:
     return sum(
@@ -35,10 +37,11 @@ def _positions(labels: list[str], low: float, high: float, size: int, spacing: i
 def horizontal_labels(
     labels: list[str], low: float, high: float, width: int, margin: int
 ) -> str:
+    axis = Axis(low, high, width)
     result = " " * margin
     cursor = 0
     for index, label, step in _positions(labels, low, high, width, 2):
-        center = (index - low) * (width / (high - low))
+        center = axis.category_position(index)
         column = min(width - 1, floor(center))
         slot = width * step / (high - low)
         # Clip the slot at the viewport edge without displacing its neighbors.
@@ -63,17 +66,13 @@ def vertical_labels(
     *,
     bars: bool = False,
 ) -> list[str]:
+    axis = Axis(low, high, height if bars else height * pixels_per_row)
     rows = [""] * height
     for index, label, _ in _positions(labels, low, high, height, 1):
         if bars:
             # Horizontal bars use the whole category slot, measured from the top.
-            row = min(height - 1, floor((high - index) * (height / (high - low))))
+            row = min(height - 1, floor(axis.category_position(index, reverse=True)))
         else:
-            fraction = (index - low) / (high - low)
-            row = (
-                height
-                - 1
-                - round(fraction * (height * pixels_per_row - 1)) // pixels_per_row
-            )
+            row = height - 1 - round(axis.center(index)) // pixels_per_row
         rows[row] = label
     return rows

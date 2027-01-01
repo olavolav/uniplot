@@ -1,6 +1,7 @@
 import numpy as np
 
 from uniplot.discretizer import (
+    Axis,
     compute_y_at_middle_of_row,
     discretize,
     discretize_array,
@@ -69,3 +70,13 @@ def test_invert_discretize_with_list_of_indices():
     assert abs(levels[0] - levels_as_designed[0]) < 0.01
     assert abs(levels[1] - levels_as_designed[1]) < 0.01
     assert abs(levels[2] - levels_as_designed[2]) < 0.01
+
+
+def test_axis_edges_and_centers_preserve_fractional_positions():
+    axis = Axis(-2, 2, 4)
+    values = np.array([-2, -0.5, 2])
+    np.testing.assert_equal(axis.edge(values), [0, 1.5, 4])
+    np.testing.assert_equal(axis.center(values), [0, 1.125, 3])
+    assert axis.category_position(-0.5) == 1.5
+    assert axis.category_position(-0.5, reverse=True) == 2.5
+    assert Axis(-2, 2, 1).center(1) == 0
