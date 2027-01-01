@@ -6,6 +6,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from uniplot import colors
+from uniplot.axis_labels.categorical import display_width, shorten
 from uniplot.character_sets import CharacterSet
 from uniplot.legend_placements import LegendPlacement
 
@@ -41,10 +42,13 @@ def legend(
         elif character_set == CharacterSet.BRAILLE:
             symbol = "⣿"
 
-        label_string = (
-            _colorize_char(symbol * 2, i + 1, color) + " " + str(legend).strip()
-        )
-        label_strings.append(label_string)
+        marker = symbol * 2
+        label = str(legend).strip()
+        if line_length_hard_cap:
+            marker = marker[:line_length_hard_cap]
+            label = shorten(label, line_length_hard_cap - display_width(marker) - 1)
+        suffix = " " + label if label else ""
+        label_strings.append(_colorize_char(marker, i + 1, color) + suffix)
 
     if legend_placement == LegendPlacement.AUTO:
         # If possible, group multiple labels into a single line
@@ -86,6 +90,10 @@ def plot_title(
 
     Note that this assumes that `title` is not `None`.
     """
+    if line_length_hard_cap:
+        title = "\n".join(
+            shorten(line, line_length_hard_cap) for line in title.split("\n")
+        )
     return _center_block_if_possible(title, width + border_width, line_length_hard_cap)
 
 
@@ -199,7 +207,7 @@ def _center_block_if_possible(
     input text and relies on the console line break.
     """
     lines = text.splitlines()
-    max_len = max([len(_text_without_control_chars(line)) for line in lines])
+    max_len = max(map(_effective_len, lines), default=0)
 
     effective_width = (
         width if line_length_hard_cap is None else min(width, line_length_hard_cap)
@@ -217,7 +225,7 @@ def _text_without_control_chars(text: str):
 
 
 def _effective_len(text: str) -> int:
-    return len(_text_without_control_chars(text))
+    return display_width(_text_without_control_chars(text))
 
 
 def _colorize_char(

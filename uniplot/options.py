@@ -101,11 +101,16 @@ class Options:
     y_categorical_labels: list[str] | None = None
     # Fraction of a category occupied by a bar group, used only by bar().
     _bar_width: float | None = None
+    _bar_orientation: Literal["vertical", "horizontal"] = "vertical"
 
     def __post_init__(self):
         # Validate values
-        assert self.width > 0
-        assert self.height > 0
+        if self.width <= 0 or self.height <= 0:
+            raise ValueError("Plot width and height must be greater than zero.")
+        if self._bar_width is not None and (
+            self.x_min >= self.x_max or self.y_min >= self.y_max
+        ):
+            raise ValueError("Bar chart axis minima must be below their maxima.")
         if self.border not in ("box", "rounded", None):
             raise ValueError('border must be "box", "rounded", or None.')
         if self.y_labels_placement not in ("left", "right"):

@@ -1,7 +1,14 @@
 import numpy as np
 import pytest
 
-from uniplot import bar, bar_to_string, plot_gen, plot_to_string
+from uniplot import (
+    bar,
+    bar_to_string,
+    barlist,
+    barlist_to_string,
+    plot_gen,
+    plot_to_string,
+)
 
 
 def test_grouped_bars(capsys):
@@ -258,3 +265,230 @@ def test_subpixel_bars_preserve_outer_peaks_and_empty_category(charset, width):
     assert rows[-1][-1] != " "
     if width == 3:
         assert all(row[1] == " " for row in rows)
+
+
+@pytest.mark.parametrize(
+    ("charset", "pixel"), [("ascii", "+"), ("block", "█"), ("braille", "⣿")]
+)
+def test_barlist_matches_horizontal_plot(capsys, charset, pixel):
+    values = [4, 2, None, 0, 4]
+    labels = ["one", "two", "three", "four", "five"]
+    options = {"width": 8, "character_set": charset}
+    chart = barlist_to_string(values, labels, **options)
+    assert chart == bar_to_string(
+        values,
+        orientation="horizontal",
+        y_categorical_labels=labels,
+        height=5,
+        bar_width=1,
+        border=None,
+        x_labels=False,
+        y_labels_placement="left",
+        **options,
+    )
+    rows = chart.splitlines()
+    assert len(rows) == len(values)
+    assert [row[:5].strip() for row in rows] == labels
+    assert rows[0][6:] == rows[-1][6:] == pixel * 8
+    assert rows[1][6:].startswith(pixel * 4)
+    assert not rows[2][6:].strip() and not rows[3][6:].strip()
+    barlist(values, labels, **options)
+    assert capsys.readouterr().out == chart + "\n"
+
+
+def test_barlist_negative_and_missing_values():
+    rows = barlist_to_string(
+        np.array([-2, 0, 2]), width=9, character_set="ascii"
+    ).splitlines()
+    assert rows[0].startswith("1 +") and rows[0].endswith("    ")
+    assert rows[1].strip() == "2"
+    assert rows[2].startswith("3     ") and rows[2].endswith("+")
+    assert barlist_to_string([None, None], width=3).splitlines() == ["1    ", "2    "]
+
+
+def test_grouped_horizontal_series_order_and_colors():
+    values = [[2, 4], [3, 1]]
+    options = {
+        "orientation": "horizontal",
+        "y_categorical_labels": ["A", "B"],
+        "width": 8,
+        "height": 10,
+        "border": None,
+        "character_set": "ascii",
+        "x_labels": False,
+    }
+    rows = bar_to_string(values, color=False, **options).splitlines()
+    assert [row.rstrip() for row in rows] == [
+        "++++",
+        "++++",
+        "         A",
+        "xxxxxx",
+        "xxxxxx",
+        "++++++++",
+        "++++++++",
+        "         B",
+        "xx",
+        "xx",
+    ]
+    colored = bar_to_string(
+        values, color=["red", "green"], legend_labels=["first", "second"], **options
+    )
+    assert "first" in colored and "second" in colored
+    assert colored.splitlines()[0].startswith("\x1b[")
+    assert (
+        colored.splitlines()[0].split("m")[0] != colored.splitlines()[3].split("m")[0]
+    )
+
+
+def test_horizontal_view_uses_display_axes():
+    chart = barlist_to_string(
+        [3, 2, 1],
+        ["A", "B", "C"],
+        height=2,
+        width=10,
+        y_min=0.5,
+        y_max=2.5,
+        x_min=1.5,
+        x_max=2.5,
+        character_set="ascii",
+    )
+    first, second = chart.splitlines()
+    assert first.startswith("B +") and first.endswith("    ")
+    assert second.strip() == "C"
+
+
+def test_barlist_width_limit_and_overrides():
+    chart = barlist_to_string(
+        [2, 1],
+        y_categorical_labels=["alpha", "beta"],
+        width=80,
+        line_length_hard_cap=18,
+        border="rounded",
+        title="Totals",
+    )
+    assert "Totals" in chart
+    assert "╭" in chart
+    assert max(map(len, chart.splitlines())) == 18
+
+
+def test_invalid_horizontal_options():
+    with pytest.raises(ValueError, match="orientation"):
+        bar_to_string([1], orientation="diagonal")
+    with pytest.raises(ValueError, match="y_categorical_labels"):
+        bar_to_string([1, 2], orientation="horizontal", y_categorical_labels=["one"])
+    with pytest.raises(ValueError, match="labels"):
+        barlist_to_string([1], ["a"], y_categorical_labels=["b"])
+
+
+@pytest.mark.parametrize(
+    ("charset", "symbol"), [("ascii", "+"), ("block", "█"), ("braille", "⣿")]
+)
+def test_proportional_bar_lengths(charset, symbol):
+    rows = barlist_to_string(
+        [0, 1, 2, 3, 4], width=8, character_set=charset, y_labels=False
+    ).splitlines()
+    assert rows == [(symbol * n).ljust(8) for n in (0, 2, 4, 6, 8)]
+    rows = barlist_to_string(
+        [-2, -1, 0, 1, 2], width=8, character_set=charset, y_labels=False
+    ).splitlines()
+    assert rows == [
+        symbol * 4 + " " * 4,
+        "  " + symbol * 2 + " " * 4,
+        " " * 8,
+        " " * 4 + symbol * 2 + "  ",
+        " " * 4 + symbol * 4,
+    ]
+
+
+def test_vertical_bar_lengths():
+    rows = bar_to_string(
+        [1, 2, 3, 4],
+        width=4,
+        height=8,
+        bar_width=1,
+        border=None,
+        x_labels=False,
+        y_labels=False,
+        character_set="ascii",
+    ).splitlines()
+    assert rows == ["   +"] * 2 + ["  ++"] * 2 + [" +++"] * 2 + ["++++"] * 2
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_bar_just_touching_view_has_no_length(sign):
+    low, high = sorted((sign, 2 * sign))
+    rows = barlist_to_string(
+        [sign, sign * 1.001, 3 * sign],
+        width=8,
+        x_min=low,
+        x_max=high,
+        character_set="ascii",
+        y_labels=False,
+    ).splitlines()
+    assert [row.count("+") for row in rows] == [0, 1, 8]
+
+
+@pytest.mark.parametrize("charset", ["ascii", "block", "braille"])
+def test_bar_labels_with_extra_row(charset):
+    rows = barlist_to_string(
+        [1, 2, 3], ["A", "B", "C"], height=4, width=10, character_set=charset
+    ).splitlines()
+    assert [row[0] for row in rows if row[0] != " "] == list("ABC")
+    assert all(row[2:].strip() for row in rows if row[0] != " ")
+
+
+def test_ascii_marks_cycle_independently_of_series_colors():
+    rows = barlist_to_string(
+        [[1]] * 7,
+        width=2,
+        character_set="ascii",
+        force_ascii_characters=["A", "B"],
+        y_labels=False,
+        color=["red", False, "blue"],
+    ).splitlines()
+    assert rows[0] == "\x1b[31mA\x1b[0m" * 2
+    assert rows[1] == "BB"
+    assert rows[2] == "\x1b[34mA\x1b[0m" * 2
+    assert rows[3] == "\x1b[31mB\x1b[0m" * 2
+    assert rows[6] == rows[0]
+
+
+def test_compact_chart_text_respects_width_cap():
+    rows = barlist_to_string(
+        [2, 1],
+        ["abcdefghij", "z"],
+        title="A long chart title",
+        legend_labels=["Quarterly sales"],
+        line_length_hard_cap=16,
+    ).splitlines()
+    assert len(rows) == 4
+    assert all(len(row) <= 16 for row in rows)
+    assert rows[0].endswith("…") and rows[-1].endswith("…")
+
+
+def test_imported_labels_stay_on_one_line():
+    rows = barlist_to_string(
+        [1, 2], ["North\r\nwest", "South\teast"], width=4, title=""
+    ).splitlines()
+    assert len(rows) == 2
+    assert rows[0].startswith("North west ")
+    assert rows[1].startswith("South east ")
+
+
+def test_barlist_validation():
+    with pytest.raises(ValueError, match="equal lengths"):
+        barlist_to_string([[1], [2, 3]])
+    with pytest.raises(ValueError, match="force_ascii_characters"):
+        barlist_to_string([1], character_set="ascii", force_ascii_characters=[])
+    with pytest.raises(ValueError, match="minima"):
+        barlist_to_string([1], x_min=2, x_max=1)
+    with pytest.raises(ValueError, match="width"):
+        barlist_to_string([1], width=0)
+
+
+def test_asymmetric_range_has_consistent_zero_boundary():
+    negative, positive = barlist_to_string(
+        [-1, 2], width=12, character_set="ascii", y_labels=False
+    ).splitlines()
+    assert negative == "++++        "
+    assert positive == "    ++++++++"

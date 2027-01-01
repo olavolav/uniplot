@@ -1,5 +1,5 @@
 import threading
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 import numpy as np
 from readchar import key, readkey
@@ -416,14 +416,22 @@ def bar(
     x_categorical_labels: list[str] | None = None,
     *,
     bar_width: float = 0.8,
+    orientation: Literal["vertical", "horizontal"] = "vertical",
     **kwargs,
 ) -> None:
-    """Plot vertical bars grouped by category, with one row of values per series.
+    """Plot bars grouped by category, with one row of values per series.
 
+    Horizontal bars take y_categorical_labels in top-to-bottom order.
     bar_width is the fraction of each category occupied by the group.
     Additional options are passed to plot. Bars always fill to zero.
     """
-    plot(ys, x_categorical_labels=x_categorical_labels, _bar_width=bar_width, **kwargs)
+    plot(
+        ys,
+        x_categorical_labels=x_categorical_labels,
+        _bar_width=bar_width,
+        _bar_orientation=orientation,
+        **kwargs,
+    )
 
 
 def bar_to_string(
@@ -431,12 +439,43 @@ def bar_to_string(
     x_categorical_labels: list[str] | None = None,
     *,
     bar_width: float = 0.8,
+    orientation: Literal["vertical", "horizontal"] = "vertical",
     **kwargs,
 ) -> str:
     """Return the same chart as bar() as a string."""
     return plot_to_string(
-        ys, x_categorical_labels=x_categorical_labels, _bar_width=bar_width, **kwargs
+        ys,
+        x_categorical_labels=x_categorical_labels,
+        _bar_width=bar_width,
+        _bar_orientation=orientation,
+        **kwargs,
     )
+
+
+def barlist(values: Any, labels: list[str] | None = None, **kwargs) -> None:
+    """Print a compact horizontal chart with one row per value by default."""
+    bar(values, **_barlist_options(labels, kwargs))
+
+
+def barlist_to_string(values: Any, labels: list[str] | None = None, **kwargs) -> str:
+    """Return the same chart as barlist() without a trailing newline."""
+    return bar_to_string(values, **_barlist_options(labels, kwargs))
+
+
+def _barlist_options(labels: list[str] | None, kwargs: dict) -> dict:
+    if labels is not None:
+        if "y_categorical_labels" in kwargs:
+            raise ValueError("Specify either labels or y_categorical_labels.")
+        kwargs["y_categorical_labels"] = labels
+    return {
+        "height": None,  # Use the normalized series shape in _prepare_bars.
+        "bar_width": 1.0,
+        "border": None,
+        "x_labels": False,
+        "y_labels_placement": "left",
+        **kwargs,
+        "orientation": "horizontal",
+    }
 
 
 def _prepare_bars(series: MultiSeries, kwargs: dict) -> None:
@@ -447,12 +486,31 @@ def _prepare_bars(series: MultiSeries, kwargs: dict) -> None:
     count = len(series.ys[0])
     if not count or any(n != count for n in series.shape()):
         raise ValueError("Bar series must be nonempty and have equal lengths.")
+    if "height" in kwargs and kwargs["height"] is None:
+        kwargs["height"] = count * len(series)
+    # All-None sequences also pass date detection, but have no dates to plot.
+    if series.y_is_time_series and all(np.isnan(row).all() for row in series.ys):
+        series.y_is_time_series = False
     if series.y_is_time_series or kwargs.get("x_as_log") or kwargs.get("y_as_log"):
         raise ValueError("Bars require linear numeric axes.")
-    if kwargs.get("x_categorical_labels") is None:
-        kwargs["x_categorical_labels"] = [str(i) for i in range(1, count + 1)]
+    orientation = kwargs.get("_bar_orientation", "vertical")
+    if orientation not in ("vertical", "horizontal"):
+        raise ValueError('orientation must be "vertical" or "horizontal".')
     if any(np.isinf(values).any() for values in series.ys):
         raise ValueError("Bar heights must be finite or missing.")
+    key = "x_categorical_labels"
+    if orientation == "horizontal":
+        # Store coordinates in the displayed axes so bounds, gridlines and
+        # interactive navigation continue to use the usual x/y conventions.
+        series.xs, series.ys = series.ys, [row[::-1] for row in series.xs]
+        key = "y_categorical_labels"
+        labels = kwargs.pop("x_categorical_labels", None)
+        if labels is not None:
+            if kwargs.get(key) is not None:
+                raise ValueError("Specify only one set of bar category labels.")
+            kwargs[key] = labels
+    if kwargs.get(key) is None:
+        kwargs[key] = [str(i) for i in range(1, count + 1)]
     _set_bar_options(kwargs)
 
 

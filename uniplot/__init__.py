@@ -3,6 +3,8 @@
 from uniplot.uniplot import (
     bar,
     bar_to_string,
+    barlist,
+    barlist_to_string,
     histogram,
     histogram_to_string,
     plot,
@@ -15,6 +17,8 @@ from uniplot.uniplot import (
 __all__ = [
     "bar",
     "bar_to_string",
+    "barlist",
+    "barlist_to_string",
     "histogram",
     "histogram_to_string",
     "plot",

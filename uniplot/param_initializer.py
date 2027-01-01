@@ -48,6 +48,7 @@ def validate_and_transform_options(
             'border="box" instead.'
         )
 
+    horizontal_bars = kwargs.get("_bar_orientation") == "horizontal"
     for axis in ("x", "y"):
         key = f"{axis}_categorical_labels"
         if not isinstance(kwargs.get(f"{axis}_labels", True), (bool, np.bool_)):
@@ -60,12 +61,19 @@ def validate_and_transform_options(
                 or not all(isinstance(label, str) for label in labels)
             ):
                 raise ValueError(f"{key} must be a nonempty list of strings.")
-            if axis == "x" and any(n != len(labels) for n in series.shape()):
+            if (axis == "x" or horizontal_bars) and any(
+                n != len(labels) for n in series.shape()
+            ):
                 raise ValueError(f"{key} must have one label per value in each series.")
             if kwargs.get(f"{axis}_as_log") or getattr(
                 series, f"{axis}_is_time_series"
             ):
                 raise ValueError("Categorical labels require a linear numeric axis.")
+            # Keep a category on a single terminal line, even for imported labels.
+            labels = [
+                " ".join(label.replace("\t", " ").splitlines()) for label in labels
+            ]
+            kwargs[key] = labels[::-1] if horizontal_bars and axis == "y" else labels
             kwargs.setdefault(f"{axis}_min", 0.5)
             kwargs.setdefault(f"{axis}_max", len(labels) + 0.5)
 
@@ -126,23 +134,21 @@ def validate_and_transform_options(
     kwargs["y_gridlines_color"] = _init_color_from_arg(kwargs["y_gridlines_color"])
 
     # Set x bounds to show all points by default
-    x_enlarge_delta = AUTO_WINDOW_ENLARGE_FACTOR * (
-        floatify(series.x_max()) - floatify(series.x_min())
-    )
+    if horizontal_bars:
+        x_min, x_max = _bar_bounds(series.xs)
+    else:
+        x_min, x_max = series.x_min(), series.x_max()
+    x_enlarge_delta = AUTO_WINDOW_ENLARGE_FACTOR * (floatify(x_max) - floatify(x_min))
     kwargs["x_min"] = floatify(
         kwargs.get(
             "x_min",
-            pad_datetime_bound(
-                series.x_min(), series.x_min() - x_enlarge_delta, series.x_timezone
-            ),
+            pad_datetime_bound(x_min, x_min - x_enlarge_delta, series.x_timezone),
         )
     )
     kwargs["x_max"] = floatify(
         kwargs.get(
             "x_max",
-            pad_datetime_bound(
-                series.x_max(), series.x_max() + x_enlarge_delta, series.x_timezone
-            ),
+            pad_datetime_bound(x_max, x_max + x_enlarge_delta, series.x_timezone),
         )
     )
 
@@ -153,24 +159,12 @@ def validate_and_transform_options(
         kwargs["x_max"] = kwargs["x_max"] + 1
 
     # Set y bounds to show all points by default
-    if "_bar_width" in kwargs:
-        # Every bar reaches zero, including isolated values and empty slots.
-        y_min = min(float(np.fmin.reduce(y, initial=0)) for y in series.ys)
-        y_max = max(float(np.fmax.reduce(y, initial=0)) for y in series.ys)
-    else:
+    if horizontal_bars:
         y_min, y_max = series.y_min(), series.y_max()
-    for xs, ys, baseline in zip(series.xs, series.ys, kwargs["fill"]):
-        if baseline is None or baseline == "bottom":
-            continue
-        finite = np.isfinite(xs) & np.isfinite(ys)
-        has_area = (
-            finite[:-1]
-            & finite[1:]
-            & (xs[:-1] != xs[1:])
-            & ((ys[:-1] != baseline) | (ys[1:] != baseline))
-        )
-        if np.any(has_area):
-            y_min, y_max = min(y_min, baseline), max(y_max, baseline)
+    elif "_bar_width" in kwargs:
+        y_min, y_max = _bar_bounds(series.ys)
+    else:
+        y_min, y_max = _filled_y_bounds(series, kwargs["fill"])
     y_enlarge_delta = AUTO_WINDOW_ENLARGE_FACTOR * (y_max - y_min)
     kwargs["y_min"] = kwargs.get(
         "y_min", pad_datetime_bound(y_min, y_min - y_enlarge_delta, series.y_timezone)
@@ -223,6 +217,8 @@ def validate_and_transform_options(
         kwargs["character_set"] = CharacterSet.from_string(kwargs["character_set"])
 
     if "force_ascii_characters" in kwargs:
+        if len(kwargs["force_ascii_characters"]) == 0:
+            raise ValueError("force_ascii_characters must contain at least one symbol.")
         # In ASCII mode, simply slice to only use the first character
         kwargs["force_ascii_characters"] = [
             (str(x) + "#")[0] for x in kwargs["force_ascii_characters"]
@@ -254,6 +250,32 @@ def validate_and_transform_options(
 ###########
 # private #
 ###########
+
+
+def _filled_y_bounds(series: MultiSeries, fill: list) -> tuple[float, float]:
+    """Include a fill baseline only when a segment actually covers an area."""
+    y_min, y_max = series.y_min(), series.y_max()
+    for xs, ys, baseline in zip(series.xs, series.ys, fill):
+        if baseline is None or baseline == "bottom":
+            continue
+        finite = np.isfinite(xs) & np.isfinite(ys)
+        has_area = (
+            finite[:-1]
+            & finite[1:]
+            & (xs[:-1] != xs[1:])
+            & ((ys[:-1] != baseline) | (ys[1:] != baseline))
+        )
+        if np.any(has_area):
+            y_min, y_max = min(y_min, baseline), max(y_max, baseline)
+    return y_min, y_max
+
+
+def _bar_bounds(values: list) -> tuple[float, float]:
+    """Include the zero baseline even for isolated or missing bars."""
+    return (
+        min(float(np.fmin.reduce(row, initial=0)) for row in values),
+        max(float(np.fmax.reduce(row, initial=0)) for row in values),
+    )
 
 
 def _init_color_from_arg(color_arg):

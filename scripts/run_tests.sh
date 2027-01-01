@@ -31,7 +31,7 @@ echo "################"
 
 python3 examples/1-basic_plot.py
 python3 examples/2-color_plot.py
-python3 examples/3-histograms.py
+python3 examples/3-histograms_and_bar_charts.py
 python3 examples/4-time_series.py
 
 echo ""

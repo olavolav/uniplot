@@ -127,7 +127,8 @@ In alphabetical order:
   series, and to `True` when plotting multiple. Also accepts a list of colors,
   identified by strings like `"red"` for simple ANSI colors, tuples of RGB
   values like `(255,0,0)`, or hexadecimal RGB colors like `"#B4FBB8"`.
-  Alternaively, you can specify a color theme as a string, as defined in
+  Use `False` in the list to leave a series uncolored.
+  Alternatively, you can specify a color theme as a string, as defined in
   `uniplot/color_themes.py`. Note that for RGB colors you need to use a
   terminal that supports them.
 * `height` - The height of the plotting region, in characters. Default is `17`.
@@ -175,12 +176,14 @@ In alphabetical order:
   seconds. Boolean values are rejected.
 * `force_ascii_characters` -  List of characters to use when using the
   ASCII character set. Defaults to `["+", "x", "o", "*", "~", "."]`.
+  The symbols repeat if there are more series than symbols.
 * `legend_placement` - Arrangement of the legend labels. `"auto"` attempts to
   place them one or more rows next to each other, while `"vertical"` is a
   block with one label per row. Defaults to `"auto"`.
 * `line_length_hard_cap` - Enforce a hard limit on the number of characters per
   line of the plot area. This may override the `width` option if there is not
-  enough space. Defaults to `None`.
+  enough space. Long titles and legend entries are shortened to fit.
+  Defaults to `None`.
 * `border` - Frame around the plot area. Use `"box"` for square corners
   (the default), `"rounded"` for rounded corners, or `None` to hide the frame.
 * `rounded_corners` - Deprecated. Use `border="rounded"` instead. Removal is
@@ -301,6 +304,41 @@ Categories on either axis are centered at 1, 2, … with half a category
 of padding at each end. Panning and zooming move labels with their data.
 Long x labels are shortened with an ellipsis. When categories are too
 close together, only a subset of labels is shown.
+
+### Horizontal bars
+
+Use `barlist` for a compact chart with one terminal row per value. It sets
+the height automatically, puts labels on the left, and hides the border and
+x-axis labels. Use `barlist_to_string` to return the same chart as text.
+
+```python
+from uniplot import barlist
+
+barlist([412, 305, 17], ["Python", "JavaScript", "Haskell"], width=20)
+```
+
+```text
+    Python ████████████████████
+JavaScript ███████████████
+   Haskell █
+```
+
+For a full chart, pass `orientation="horizontal"` to `bar` or
+`bar_to_string`. Categories and the series within each group appear in
+input order from top to bottom. Negative values extend to the left of zero.
+The x-axis controls the value range and units.
+
+```python
+from uniplot import bar
+
+bar(
+    [[3, 7, 5], [5, 4, 6]],
+    orientation="horizontal",
+    y_categorical_labels=["Apples", "Oranges", "Bananas"],
+    y_labels_placement="left",
+    legend_labels=["2025", "2026"],
+)
+```
 
 ### Plotting histograms
 

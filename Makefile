@@ -34,7 +34,7 @@ visual_check:
 	@echo "################"
 	uv run python3 examples/1-basic_plot.py
 	uv run python3 examples/2-color_plot.py
-	uv run python3 examples/3-histograms.py
+	uv run python3 examples/3-histograms_and_bar_charts.py
 	uv run python3 examples/4-time_series.py
 	@echo
 

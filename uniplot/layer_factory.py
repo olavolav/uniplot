@@ -2,7 +2,6 @@ import numpy as np
 from numpy.typing import NDArray
 
 from uniplot import character_sets, pixel_matrix
-from uniplot.colors import COLOR_RESET_CODE
 from uniplot.conversions import convert_matrix_to_rows_of_submatrices
 from uniplot.discretizer import discretize
 from uniplot.options import CharacterSet, Options
@@ -80,13 +79,45 @@ def render_vertical_gridline(x: float, options: Options, index: int = 0) -> NDAr
     return pixels
 
 
+def _bar_value_pixels(
+    values: list[NDArray], low: float, high: float, size: int
+) -> tuple[list[NDArray], float]:
+    """Map bar endpoints to pixel cells and zero to a cell boundary."""
+    zero = min(high, max(low, 0.0))
+    origin = (zero - low) / (high - low) * size
+    # Snap the baseline too. On an exact half-pixel tie, let both signs
+    # share the middle cell to keep symmetric ranges symmetric.
+    if origin % 1 != 0.5:
+        origin = round(origin)
+    tips = []
+    for row in values:
+        visible = np.clip(row, low, high)
+        edge = np.rint((visible - low) / (high - low) * size)
+        # The line renderer includes both endpoints. Draw the tip in the last
+        # occupied cell, keeping at least one pixel for visible nonzero bars.
+        positive = np.maximum(min(size - 1, np.floor(origin)), edge - 1)
+        negative = np.minimum(max(0, np.ceil(origin) - 1), edge)
+        tips.append(
+            np.where(
+                visible > zero, positive, np.where(visible < zero, negative, np.nan)
+            )
+        )
+    return tips, origin - 0.5
+
+
 def _bar_segments(
     centers: NDArray, heights: list[NDArray], options: Options, width: int
 ):
     """Lay out whole groups on the final pixel grid, after width limits."""
     assert options._bar_width is not None
     count = len(heights)
-    pitch = width / (options.x_max - options.x_min)
+    if options._bar_orientation == "horizontal":
+        # Before clockwise rotation, increasing columns run from top to bottom.
+        pitch = width / (options.y_max - options.y_min)
+        positions = (options.y_max - centers) * pitch
+    else:
+        pitch = width / (options.x_max - options.x_min)
+        positions = (centers - options.x_min) * pitch
     target = pitch * options._bar_width
     # Fit gaps inside the requested group width, not the entire category.
     # A bar is ideally four times as wide as a gap.
@@ -98,9 +129,7 @@ def _bar_segments(
         gaps = gap * (count - 1)
         size = max(1, min(round((target - gaps) / count), int((pitch - gaps) / count)))
         stride: float = size + gap
-        starts = np.floor(
-            (centers - options.x_min) * pitch - (count * size + gaps) / 2 + 0.5
-        )
+        starts = np.floor(positions - (count * size + gaps) / 2 + 0.5)
         # Stay inside the edge pixels, retaining a nonzero span even for
         # single-pixel bars so the fill renderer reaches the baseline.
         starts -= 0.125
@@ -109,7 +138,7 @@ def _bar_segments(
         # Even touching bars won't fit. Use the original fractional geometry
         # and let the fill renderer handle overlapping and subpixel segments.
         unit = target / units
-        starts = (centers - options.x_min) * pitch - target / 2 - 0.5
+        starts = positions - target / 2 - 0.5
         stride = 5 * unit
         extent = 4 * unit
 
@@ -117,8 +146,7 @@ def _bar_segments(
     for i, values in enumerate(heights):
         left = starts + i * stride
         xs = np.column_stack((left, left + extent, breaks))
-        tops = np.where(values == 0, np.nan, values)
-        ys = np.column_stack((tops, tops, breaks))
+        ys = np.column_stack((values, values, breaks))
         yield xs.ravel(), ys.ravel()
 
 
@@ -130,8 +158,18 @@ def render_points(xs: list[NDArray], ys: list[NDArray], options: Options) -> NDA
 
     # Render input points into a full pixel matrix
     x_min, x_max = options.x_min, options.x_max
+    y_min, y_max = options.y_min, options.y_max
+    fills = options.fill
+    horizontal = options._bar_orientation == "horizontal"
     if options._bar_width is not None:
-        points = _bar_segments(xs[0], ys, options, full_width)
+        if horizontal:
+            full_width, full_height = full_height, full_width
+            y_min, y_max = x_min, x_max
+            xs, ys = ys, xs
+        tips, baseline = _bar_value_pixels(ys, y_min, y_max, full_height)
+        fills = [baseline]
+        y_min, y_max = 0.0, float(max(1, full_height - 1))
+        points = _bar_segments(xs[0], tips, options, full_width)
         # The fill renderer clips at the centers of the outermost pixels.
         # Pad both sides so fractional bars can fill the entire first and
         # last pixels, even in a one-column plot.
@@ -146,18 +184,21 @@ def render_points(xs: list[NDArray], ys: list[NDArray], options: Options) -> NDA
             ys=y,
             x_min=x_min,
             x_max=x_max,
-            y_min=options.y_min,
-            y_max=options.y_max,
+            y_min=y_min,
+            y_max=y_max,
             width=full_width,
             height=full_height,
             lines=lines,
-            fill=options.fill[series_index % len(options.fill)],
+            fill=fills[series_index % len(fills)],
             pixels=px_matrix,
             layer=series_index + 1,
         )  # type: ignore
 
     if options._bar_width is not None:
         px_matrix = px_matrix[:, 1:-1]
+        if horizontal:
+            # Rotate pixels before packing them into non-square character cells.
+            px_matrix = np.rot90(px_matrix, k=-1)
 
     # Initialize output character matrix
     char_matrix = _init_character_matrix(width=options.width, height=options.height)
@@ -179,6 +220,11 @@ def render_points(xs: list[NDArray], ys: list[NDArray], options: Options) -> NDA
     int_matrix = (submatrices * encoder).sum(axis=2)
     mask_nonzero = int_matrix != 0
 
+    # Cycle ASCII symbols like the legend, preserving the original layer
+    # numbers in color_matrix for independently cycling colors.
+    if options.character_set == CharacterSet.ASCII:
+        int_matrix[mask_nonzero] = color_matrix[mask_nonzero] % (len(char_list) - 1) + 1
+
     # Character decoding and assignment
     decoder = np.array(char_list)
     decoder[..., 0] = ""  # Blank character for zero entries
@@ -186,16 +232,11 @@ def render_points(xs: list[NDArray], ys: list[NDArray], options: Options) -> NDA
 
     # Apply color if enabled
     if options.color:
-        color_enable_strings = [c.enable_str() for c in options.color]
-
         decoder_colored = np.array(
-            [
-                np.char.add(np.char.add(c, char_list), COLOR_RESET_CODE)
-                for c in color_enable_strings
-            ]
+            [[color.colorize(char) for char in char_list] for color in options.color]
         )
         indices = (
-            color_matrix[mask_nonzero] % len(color_enable_strings),
+            color_matrix[mask_nonzero] % len(options.color),
             int_matrix[mask_nonzero],
         )
         decoder_colored[..., 0] = ""

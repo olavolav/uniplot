@@ -29,7 +29,7 @@ def _positions(labels: list[str], low: float, high: float, size: int, spacing: i
     first = max(1, ceil(low))
     first += (1 - first) % step
     for index in range(first, min(len(labels), floor(high)) + 1, step):
-        yield (index - low) / (high - low), labels[index - 1], step
+        yield index, labels[index - 1], step
 
 
 def horizontal_labels(
@@ -37,8 +37,8 @@ def horizontal_labels(
 ) -> str:
     result = " " * margin
     cursor = 0
-    for fraction, label, step in _positions(labels, low, high, width, 2):
-        center = fraction * width
+    for index, label, step in _positions(labels, low, high, width, 2):
+        center = (index - low) * (width / (high - low))
         column = min(width - 1, floor(center))
         slot = width * step / (high - low)
         # Clip the slot at the viewport edge without displacing its neighbors.
@@ -55,10 +55,25 @@ def horizontal_labels(
 
 
 def vertical_labels(
-    labels: list[str], low: float, high: float, height: int, pixels_per_row: int
+    labels: list[str],
+    low: float,
+    high: float,
+    height: int,
+    pixels_per_row: int,
+    *,
+    bars: bool = False,
 ) -> list[str]:
     rows = [""] * height
-    for fraction, label, _ in _positions(labels, low, high, height, 1):
-        row = round(fraction * (height * pixels_per_row - 1)) // pixels_per_row
-        rows[height - 1 - row] = label
+    for index, label, _ in _positions(labels, low, high, height, 1):
+        if bars:
+            # Horizontal bars use the whole category slot, measured from the top.
+            row = min(height - 1, floor((high - index) * (height / (high - low))))
+        else:
+            fraction = (index - low) / (high - low)
+            row = (
+                height
+                - 1
+                - round(fraction * (height * pixels_per_row - 1)) // pixels_per_row
+            )
+        rows[row] = label
     return rows

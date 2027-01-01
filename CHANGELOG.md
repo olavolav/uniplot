@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Thanks to @monperrus for idea and PR!
 - Added `bar` and `bar_to_string` for grouped bar charts, plus categorical labels
   on both axes.
+- Added horizontal bars with `orientation="horizontal"` and compact
+  `barlist` and `barlist_to_string` helpers with automatic height.
 
 ## [0.25.0] - 2026-11-22
 ### Added

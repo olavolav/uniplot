@@ -13,12 +13,18 @@ from uniplot.multi_series import MultiSeries
 from uniplot.options import Options
 
 
+def _text_width_cap(options: Options, left_margin: str) -> int | None:
+    if options.line_length_hard_cap is None:
+        return None
+    return options.line_length_hard_cap - len(left_margin)
+
+
 def generate_header(y_axis_labels: list[str], options: Options) -> list[str]:
     """
     Generates the header of the plot, so everything above the first line of
     plottable area.
     """
-    if options.title is None:
+    if not options.title:
         return []
 
     # Keep the title above the plot if the y axis labels are on the left
@@ -29,7 +35,7 @@ def generate_header(y_axis_labels: list[str], options: Options) -> list[str]:
     title = elements.plot_title(
         options.title,
         width=options.width,
-        line_length_hard_cap=options.line_length_hard_cap,
+        line_length_hard_cap=_text_width_cap(options, left_margin),
         border_width=0 if options.border is None else 2,
     )
     return [indent(title, left_margin)]
@@ -73,7 +79,7 @@ def generate_body(
         legend = elements.legend(
             options.legend_labels,
             width=options.width,
-            line_length_hard_cap=options.line_length_hard_cap,
+            line_length_hard_cap=_text_width_cap(options, left_margin),
             color=options.color,
             force_ascii_characters=options.force_ascii_characters,
             character_set=options.character_set,
@@ -105,6 +111,7 @@ def generate_body_raw_elements(
             options.y_max,
             options.height,
             pixels_per_row[options.character_set],
+            bars=options._bar_orientation == "horizontal",
         )
         if options.line_length_hard_cap is not None:
             # Leave at least half of the usable width for the plot.
